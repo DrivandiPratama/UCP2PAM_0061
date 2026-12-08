@@ -3,9 +3,12 @@ package com.example.ternakku.api
 import com.example.ternakku.model.AuthResponse
 import com.example.ternakku.model.LoginRequest
 import com.example.ternakku.model.RegisterRequest
+import com.example.ternakku.model.HewanResponse
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.POST
+import retrofit2.http.GET
+import retrofit2.http.Header
 
 interface ApiService {
 
@@ -18,4 +21,9 @@ interface ApiService {
     suspend fun login(
         @Body request: LoginRequest
     ): Response<AuthResponse>
+
+    @GET("api/v1/hewan")
+    suspend fun getHewan(
+        @Header("Authorization") token: String
+    ): Response<HewanResponse>
 }
