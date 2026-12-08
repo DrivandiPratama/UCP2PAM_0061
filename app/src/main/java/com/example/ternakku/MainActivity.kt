@@ -365,6 +365,7 @@ fun HalamanRegister(
 }
 
 
+
 @Composable
 fun HalamanHome(
     modifier: Modifier = Modifier,
@@ -378,6 +379,13 @@ fun HalamanHome(
     }
     var pesan by remember { mutableStateOf("Memuat data...") }
     var loading by remember { mutableStateOf(true) }
+
+    // State untuk hapus hewan
+    var hewanDipilihHapus by remember {
+        mutableStateOf<com.example.ternakku.model.Hewan?>(null)
+    }
+    var tampilkanDialogHapus by remember { mutableStateOf(false) }
+    var menghapus by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
 
@@ -429,7 +437,9 @@ fun HalamanHome(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Button(onClick = { muatHewan() }) {
+        Button(
+            onClick = { muatHewan() }
+        ) {
             Text("Muat Ulang")
         }
 
@@ -455,12 +465,15 @@ fun HalamanHome(
                         .fillMaxWidth()
                         .padding(bottom = 12.dp)
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    Column(
+                        modifier = Modifier.padding(16.dp)
+                    ) {
                         Text(
                             hewan.nama,
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleMedium
                         )
+
                         Text("Jenis: ${hewan.jenis}")
                         Text("Tanggal lahir: ${hewan.tanggal_lahir ?: "-"}")
                         Text("Harga: Rp${hewan.harga}")
@@ -473,6 +486,22 @@ fun HalamanHome(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Edit Hewan")
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        OutlinedButton(
+                            onClick = {
+                                hewanDipilihHapus = hewan
+                                tampilkanDialogHapus = true
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !menghapus,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                        ) {
+                            Text("Hapus Hewan")
                         }
                     }
                 }
@@ -488,7 +517,76 @@ fun HalamanHome(
             Text("Logout")
         }
     }
+
+    // Dialog konfirmasi hapus
+    if (tampilkanDialogHapus && hewanDipilihHapus != null) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!menghapus) {
+                    tampilkanDialogHapus = false
+                    hewanDipilihHapus = null
+                }
+            },
+            title = {
+                Text("Hapus Hewan?")
+            },
+            text = {
+                Text(
+                    "Apakah kamu yakin ingin menghapus " +
+                            "${hewanDipilihHapus?.nama}? Data yang dihapus tidak dapat dikembalikan."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !menghapus,
+                    onClick = {
+                        scope.launch {
+                            menghapus = true
+
+                            try {
+                                val response = RetrofitClient.instance.hapusHewan(
+                                    "Bearer $token",
+                                    hewanDipilihHapus!!.id
+                                )
+
+                                if (response.isSuccessful) {
+                                    tampilkanDialogHapus = false
+                                    hewanDipilihHapus = null
+                                    muatHewan()
+                                } else {
+                                    pesan = "Gagal menghapus hewan: ${response.code()}"
+                                    tampilkanDialogHapus = false
+                                    hewanDipilihHapus = null
+                                }
+                            } catch (e: Exception) {
+                                pesan = "Koneksi gagal: ${e.message}"
+                            } finally {
+                                menghapus = false
+                            }
+                        }
+                    }
+                ) {
+                    Text(
+                        "Ya, Hapus",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !menghapus,
+                    onClick = {
+                        tampilkanDialogHapus = false
+                        hewanDipilihHapus = null
+                    }
+                ) {
+                    Text("Batal")
+                }
+            }
+        )
+    }
 }
+
 
 
 @Composable
