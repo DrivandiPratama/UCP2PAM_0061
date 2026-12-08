@@ -623,6 +623,10 @@ fun HalamanTambahHewan(
     var pesan by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var tampilkanKalender by remember { mutableStateOf(false) }
+    var namaError by remember { mutableStateOf("") }
+    var jenisError by remember { mutableStateOf("") }
+    var hargaError by remember { mutableStateOf("") }
+    var tanggalError by remember { mutableStateOf("") }
 
     val scope = rememberCoroutineScope()
 
@@ -642,20 +646,38 @@ fun HalamanTambahHewan(
 
         OutlinedTextField(
             value = nama,
-            onValueChange = { nama = it },
+            onValueChange = {
+                nama = it
+                namaError = ""
+            },
             label = { Text("Nama Hewan") },
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true
+            singleLine = true,
+            isError = namaError.isNotEmpty(),
+            supportingText = {
+                if (namaError.isNotEmpty()) {
+                    Text(namaError)
+                }
+            }
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
         OutlinedTextField(
             value = jenis,
-            onValueChange = { jenis = it },
+            onValueChange = {
+                jenis = it
+                jenisError = ""
+            },
             label = { Text("Jenis Hewan") },
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true
+            singleLine = true,
+            isError = jenisError.isNotEmpty(),
+            supportingText = {
+                if (jenisError.isNotEmpty()) {
+                    Text(jenisError)
+                }
+            }
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -741,6 +763,7 @@ fun HalamanTambahHewan(
         OutlinedTextField(
             value = harga,
             onValueChange = { input ->
+                hargaError = ""
                 val angka = input.filter { it.isDigit() }
 
                 harga = if (angka.isEmpty()) {
@@ -757,7 +780,13 @@ fun HalamanTambahHewan(
             singleLine = true,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Number
-            )
+            ),
+            isError = hargaError.isNotEmpty(),
+            supportingText = {
+                if (hargaError.isNotEmpty()) {
+                    Text(hargaError)
+                }
+            }
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -793,24 +822,36 @@ fun HalamanTambahHewan(
 
         Button(
             onClick = {
-                val hargaAngka = harga
-                    .filter { it.isDigit() }
-                    .toIntOrNull()
+                val namaBersih = nama.trim()
+                val jenisBersih = jenis.trim()
+                val hargaAngka = harga.filter { it.isDigit() }.toIntOrNull()
 
-                if (nama.isBlank() || jenis.isBlank() || harga.isBlank()) {
-                    pesan = "Nama, jenis, dan harga wajib diisi"
-                    return@Button
+                namaError = when {
+                    namaBersih.isBlank() -> "Nama hewan wajib diisi"
+                    namaBersih.length < 2 -> "Nama minimal 2 karakter"
+                    namaBersih.all { it.isDigit() } -> "Nama tidak boleh hanya angka"
+                    else -> ""
                 }
 
-                if (hargaAngka == null || hargaAngka < 0) {
-                    pesan = "Harga harus berupa angka yang valid"
-                    return@Button
+                jenisError = when {
+                    jenisBersih.isBlank() -> "Jenis hewan wajib diisi"
+                    jenisBersih.length < 2 -> "Jenis minimal 2 karakter"
+                    jenisBersih.all { it.isDigit() } -> "Jenis tidak boleh hanya angka"
+                    else -> ""
                 }
 
-                if (tanggal.isNotBlank() &&
-                    !tanggal.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))
+                hargaError = when {
+                    harga.isBlank() -> "Harga wajib diisi"
+                    hargaAngka == null -> "Harga harus berupa angka yang valid"
+                    hargaAngka < 1000 -> "Harga minimal Rp1.000"
+                    else -> ""
+                }
+
+                if (
+                    namaError.isNotEmpty() ||
+                    jenisError.isNotEmpty() ||
+                    hargaError.isNotEmpty()
                 ) {
-                    pesan = "Format tanggal harus YYYY-MM-DD"
                     return@Button
                 }
 
@@ -820,10 +861,10 @@ fun HalamanTambahHewan(
 
                     try {
                         val request = HewanRequest(
-                            nama = nama,
-                            jenis = jenis,
+                            nama = nama.trim(),
+                            jenis = jenis.trim(),
                             tanggal_lahir = tanggal.ifBlank { null },
-                            harga = hargaAngka,
+                            harga = hargaAngka ?: 0,
                             status = status
                         )
 
