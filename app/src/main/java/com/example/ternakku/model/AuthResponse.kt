@@ -1,7 +1,7 @@
 package com.example.ternakku.model
 
 data class UserData(
-    val id: Int,
+    val id: String,
     val username: String,
     val email: String? = null
 )
