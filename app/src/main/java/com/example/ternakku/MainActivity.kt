@@ -92,7 +92,6 @@ fun HalamanLogin(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
