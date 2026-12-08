@@ -1,4 +1,3 @@
-
 const sequelize = require('../config/database');
 const Account = require('./Account.model');
 const Hewan = require('./Hewan.model');
@@ -7,6 +6,16 @@ const db = {};
 db.sequelize = sequelize;
 db.Account = Account;
 db.Hewan = Hewan;
+
+Account.hasMany(Hewan, {
+  foreignKey: 'user_id',
+  as: 'hewans'
+});
+
+Hewan.belongsTo(Account, {
+  foreignKey: 'user_id',
+  as: 'account'
+});
 
 const connectDB = async () => {
   try {

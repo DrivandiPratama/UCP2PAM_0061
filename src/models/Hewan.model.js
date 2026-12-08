@@ -7,6 +7,10 @@ const Hewan = sequelize.define('Hewan', {
     autoIncrement: true,
     primaryKey: true
   },
+  user_id: {
+    type: DataTypes.UUID,
+    allowNull: false
+  },
   nama: {
     type: DataTypes.STRING,
     allowNull: false
@@ -16,8 +20,8 @@ const Hewan = sequelize.define('Hewan', {
     allowNull: false
   },
   tanggal_lahir: {
-    type: DataTypes.DATEONLY, 
-    allowNull: true 
+    type: DataTypes.DATEONLY,
+    allowNull: true
   },
   harga: {
     type: DataTypes.INTEGER,
