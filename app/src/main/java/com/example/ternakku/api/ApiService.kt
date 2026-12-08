@@ -13,6 +13,8 @@ import com.example.ternakku.model.HewanRequest
 import com.example.ternakku.model.HewanSingleResponse
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.DELETE
+import okhttp3.ResponseBody
 
 interface ApiService {
 
@@ -43,4 +45,10 @@ interface ApiService {
         @Path("id") id: Int,
         @Body request: HewanRequest
     ): Response<HewanSingleResponse>
+
+    @DELETE("api/v1/hewan/{id}")
+    suspend fun hapusHewan(
+        @Header("Authorization") token: String,
+        @Path("id") id: Int
+    ): Response<ResponseBody>
 }
