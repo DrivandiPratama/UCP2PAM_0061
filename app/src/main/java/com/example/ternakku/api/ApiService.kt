@@ -11,6 +11,8 @@ import retrofit2.http.GET
 import retrofit2.http.Header
 import com.example.ternakku.model.HewanRequest
 import com.example.ternakku.model.HewanSingleResponse
+import retrofit2.http.PUT
+import retrofit2.http.Path
 
 interface ApiService {
 
@@ -32,6 +34,13 @@ interface ApiService {
     @POST("api/v1/hewan")
     suspend fun tambahHewan(
         @Header("Authorization") token: String,
+        @Body request: HewanRequest
+    ): Response<HewanSingleResponse>
+
+    @PUT("api/v1/hewan/{id}")
+    suspend fun editHewan(
+        @Header("Authorization") token: String,
+        @Path("id") id: Int,
         @Body request: HewanRequest
     ): Response<HewanSingleResponse>
 }
