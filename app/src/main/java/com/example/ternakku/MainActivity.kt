@@ -45,6 +45,9 @@ class MainActivity : ComponentActivity() {
             TernakkuTheme {
                 var halaman by remember { mutableStateOf("login") }
                 var token by remember { mutableStateOf("") }
+                var hewanDipilih by remember {
+                    mutableStateOf<com.example.ternakku.model.Hewan?>(null)
+                }
 
                 Scaffold(
                     modifier = Modifier.fillMaxSize()
@@ -83,13 +86,27 @@ class MainActivity : ComponentActivity() {
 
                                 token = ""
                                 halaman = "login"
-                            }
+                            },
+                            onEdit = { hewan ->
+                                hewanDipilih = hewan
+                                halaman = "edit"
+                            },
                         )
                         "tambah" -> HalamanTambahHewan(
                             modifier = Modifier.padding(innerPadding),
                             token = token,
                             onKembali = { halaman = "home" },
                             onBerhasil = { halaman = "home" }
+                        )
+                        "edit" -> HalamanTambahHewan(
+                            modifier = Modifier.padding(innerPadding),
+                            token = token,
+                            hewanAwal = hewanDipilih,
+                            onKembali = { halaman = "home" },
+                            onBerhasil = {
+                                hewanDipilih = null
+                                halaman = "home"
+                            }
                         )
                     }
                 }
@@ -353,7 +370,8 @@ fun HalamanHome(
     modifier: Modifier = Modifier,
     token: String,
     onLogout: () -> Unit,
-    onTambah: () -> Unit
+    onTambah: () -> Unit,
+    onEdit: (com.example.ternakku.model.Hewan) -> Unit
 ) {
     var daftarHewan by remember {
         mutableStateOf<List<com.example.ternakku.model.Hewan>>(emptyList())
@@ -447,6 +465,15 @@ fun HalamanHome(
                         Text("Tanggal lahir: ${hewan.tanggal_lahir ?: "-"}")
                         Text("Harga: Rp${hewan.harga}")
                         Text("Status: ${hewan.status}")
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        OutlinedButton(
+                            onClick = { onEdit(hewan) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Edit Hewan")
+                        }
                     }
                 }
             }
@@ -468,14 +495,33 @@ fun HalamanHome(
 fun HalamanTambahHewan(
     modifier: Modifier = Modifier,
     token: String,
+    hewanAwal: com.example.ternakku.model.Hewan? = null,
     onKembali: () -> Unit,
     onBerhasil: () -> Unit
 ) {
-    var nama by remember { mutableStateOf("") }
-    var jenis by remember { mutableStateOf("") }
-    var tanggal by remember { mutableStateOf("") }
-    var harga by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("tersedia") }
+    var nama by remember(hewanAwal?.id) {
+        mutableStateOf(hewanAwal?.nama ?: "")
+    }
+
+    var jenis by remember(hewanAwal?.id) {
+        mutableStateOf(hewanAwal?.jenis ?: "")
+    }
+
+    var tanggal by remember(hewanAwal?.id) {
+        mutableStateOf(hewanAwal?.tanggal_lahir ?: "")
+    }
+
+    var harga by remember(hewanAwal?.id) {
+        mutableStateOf(
+            hewanAwal?.harga?.let {
+                NumberFormat.getNumberInstance(Locale("id", "ID")).format(it)
+            } ?: ""
+        )
+    }
+
+    var status by remember(hewanAwal?.id) {
+        mutableStateOf(hewanAwal?.status ?: "tersedia")
+    }
     var pesan by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var tampilkanKalender by remember { mutableStateOf(false) }
@@ -489,7 +535,7 @@ fun HalamanTambahHewan(
             .padding(24.dp)
     ) {
         Text(
-            "Tambah Hewan",
+            if (hewanAwal == null) "Tambah Hewan" else "Edit Hewan",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold
         )
@@ -675,17 +721,26 @@ fun HalamanTambahHewan(
                     pesan = ""
 
                     try {
-                        val response = RetrofitClient.instance.tambahHewan(
-                            "Bearer $token",
-                            HewanRequest(
-                                nama = nama,
-                                jenis = jenis,
-                                tanggal_lahir = tanggal.ifBlank { null },
-                                harga = hargaAngka,
-                                status = status
-                            )
+                        val request = HewanRequest(
+                            nama = nama,
+                            jenis = jenis,
+                            tanggal_lahir = tanggal.ifBlank { null },
+                            harga = hargaAngka,
+                            status = status
                         )
 
+                        val response = if (hewanAwal == null) {
+                            RetrofitClient.instance.tambahHewan(
+                                "Bearer $token",
+                                request
+                            )
+                        } else {
+                            RetrofitClient.instance.editHewan(
+                                "Bearer $token",
+                                hewanAwal.id,
+                                request
+                            )
+                        }
                         if (response.isSuccessful) {
                             onBerhasil()
                         } else {
@@ -709,10 +764,18 @@ fun HalamanTambahHewan(
             },
             modifier = Modifier.fillMaxWidth(),
             enabled = !loading
-        ) {
-            Text(if (loading) "Menyimpan..." else "Simpan Hewan")
+        )
+        {
+            Text(
+                if (loading) {
+                    "Menyimpan..."
+                } else if (hewanAwal == null) {
+                    "Simpan Hewan"
+                } else {
+                    "Simpan Perubahan"
+                }
+            )
         }
-
         Spacer(modifier = Modifier.height(8.dp))
 
         OutlinedButton(
