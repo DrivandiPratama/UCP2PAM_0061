@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
 
                         "home" -> HalamanHome(
                             modifier = Modifier.padding(innerPadding),
+                            token = token,
                             onLogout = {
                                 getSharedPreferences("TernakKU", MODE_PRIVATE)
                                     .edit()
@@ -325,28 +326,109 @@ fun HalamanRegister(
     }
 }
 
+
 @Composable
 fun HalamanHome(
     modifier: Modifier = Modifier,
+    token: String,
     onLogout: () -> Unit
 ) {
+    var daftarHewan by remember {
+        mutableStateOf<List<com.example.ternakku.model.Hewan>>(emptyList())
+    }
+    var pesan by remember { mutableStateOf("Memuat data...") }
+    var loading by remember { mutableStateOf(true) }
+
+    val scope = rememberCoroutineScope()
+
+    fun muatHewan() {
+        scope.launch {
+            loading = true
+            pesan = ""
+
+            try {
+                val response = RetrofitClient.instance.getHewan("Bearer $token")
+
+                if (response.isSuccessful) {
+                    daftarHewan = response.body()?.data ?: emptyList()
+                    pesan = if (daftarHewan.isEmpty()) {
+                        "Belum ada data hewan."
+                    } else {
+                        ""
+                    }
+                } else {
+                    pesan = "Gagal mengambil data: ${response.code()}"
+                }
+            } catch (e: Exception) {
+                pesan = "Koneksi gagal: ${e.message}"
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    LaunchedEffect(token) {
+        muatHewan()
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp)
     ) {
         Text(
-            "Selamat Datang di TernakKU!",
-            style = MaterialTheme.typography.headlineSmall,
+            "TernakKU",
+            style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold
         )
 
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text("Daftar Hewan Ternak")
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(onClick = { muatHewan() }) {
+            Text("Muat Ulang")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        if (loading) {
+            CircularProgressIndicator()
+        } else if (pesan.isNotEmpty()) {
+            Text(pesan)
+        } else {
+            daftarHewan.forEach { hewan ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            hewan.nama,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text("Jenis: ${hewan.jenis}")
+                        Text("Tanggal lahir: ${hewan.tanggal_lahir ?: "-"}")
+                        Text("Harga: Rp${hewan.harga}")
+                        Text("Status: ${hewan.status}")
+                    }
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(24.dp))
 
-        Button(onClick = onLogout) {
+        Button(
+            onClick = onLogout,
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Text("Logout")
         }
     }
 }
+
