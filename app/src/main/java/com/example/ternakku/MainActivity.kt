@@ -33,23 +33,29 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ternakku.viewmodel.AuthViewModel
 import com.example.ternakku.viewmodel.ViewModelFactory
 import com.example.ternakku.viewmodel.HewanViewModel
-
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+
         setContent {
             TernakkuTheme {
                 val authViewModel: AuthViewModel = viewModel(
                     factory = ViewModelFactory()
                 )
+
                 val hewanViewModel: HewanViewModel = viewModel(
                     factory = ViewModelFactory()
                 )
-                var halaman by remember { mutableStateOf("login") }
+
+                val navController = rememberNavController()
                 var token by remember { mutableStateOf("") }
+
                 var hewanDipilih by remember {
                     mutableStateOf<com.example.ternakku.model.Hewan?>(null)
                 }
@@ -58,70 +64,107 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize()
                 ) { innerPadding ->
 
-                    when (halaman) {
-                        "login" -> HalamanLogin(
-                            modifier = Modifier.padding(innerPadding),
-                            authViewModel = authViewModel,
-                            onDaftar = { halaman = "register" },
-                            onLoginBerhasil = { jwt ->
-                                token = jwt
+                    NavHost(
+                        navController = navController,
+                        startDestination = "login",
+                        modifier = Modifier.padding(innerPadding)
+                    ) {
 
-                                getSharedPreferences("TernakKU", MODE_PRIVATE)
-                                    .edit()
-                                    .putString("token", jwt)
-                                    .apply()
+                        composable("login") {
+                            HalamanLogin(
+                                authViewModel = authViewModel,
+                                onDaftar = {
+                                    navController.navigate("register")
+                                },
+                                onLoginBerhasil = { jwt ->
+                                    token = jwt
 
-                                halaman = "home"
-                            }
-                        )
+                                    getSharedPreferences("TernakKU", MODE_PRIVATE)
+                                        .edit()
+                                        .putString("token", jwt)
+                                        .apply()
 
+                                    navController.navigate("home") {
+                                        popUpTo("login") {
+                                            inclusive = true
+                                        }
+                                    }
+                                }
+                            )
+                        }
 
-                        "register" -> HalamanRegister(
-                            modifier = Modifier.padding(innerPadding),
-                            authViewModel = authViewModel,
-                            onLogin = { halaman = "login" }
-                        )
-                        "home" -> HalamanHome(
-                            modifier = Modifier.padding(innerPadding),
-                            token = token,
-                            hewanViewModel = hewanViewModel,
-                            onTambah = { halaman = "tambah" },
-                            onLogout = {
-                                getSharedPreferences("TernakKU", MODE_PRIVATE)
-                                    .edit()
-                                    .remove("token")
-                                    .apply()
+                        composable("register") {
+                            HalamanRegister(
+                                authViewModel = authViewModel,
+                                onLogin = {
+                                    navController.popBackStack()
+                                }
+                            )
+                        }
 
-                                token = ""
-                                halaman = "login"
-                            },
-                            onEdit = { hewan ->
-                                hewanDipilih = hewan
-                                halaman = "edit"
-                            },
-                        )
-                        "tambah" -> HalamanTambahHewan(
-                            modifier = Modifier.padding(innerPadding),
-                            token = token,
-                            hewanViewModel = hewanViewModel,
-                            onKembali = { halaman = "home" },
-                            onBerhasil = { halaman = "home" }
-                        )
-                        "edit" -> HalamanTambahHewan(
-                            modifier = Modifier.padding(innerPadding),
-                            token = token,
-                            hewanViewModel = hewanViewModel,
-                            hewanAwal = hewanDipilih,
-                            onKembali = { halaman = "home" },
-                            onBerhasil = {
-                                hewanDipilih = null
-                                halaman = "home"
-                            }
-                        )
+                        composable("home") {
+                            HalamanHome(
+                                token = token,
+                                hewanViewModel = hewanViewModel,
+                                onTambah = {
+                                    navController.navigate("tambah")
+                                },
+                                onLogout = {
+                                    getSharedPreferences("TernakKU", MODE_PRIVATE)
+                                        .edit()
+                                        .remove("token")
+                                        .apply()
+
+                                    token = ""
+
+                                    navController.navigate("login") {
+                                        popUpTo("home") {
+                                            inclusive = true
+                                        }
+                                    }
+                                },
+                                onEdit = { hewan ->
+                                    hewanDipilih = hewan
+                                    navController.navigate("edit")
+                                }
+                            )
+                        }
+
+                        composable("tambah") {
+                            HalamanTambahHewan(
+                                token = token,
+                                hewanViewModel = hewanViewModel,
+                                onKembali = {
+                                    navController.popBackStack()
+                                },
+                                onBerhasil = {
+                                    hewanViewModel.muatHewan(token)
+                                    navController.popBackStack()
+                                }
+                            )
+                        }
+
+                        composable("edit") {
+                            HalamanTambahHewan(
+                                token = token,
+                                hewanViewModel = hewanViewModel,
+                                hewanAwal = hewanDipilih,
+                                onKembali = {
+                                    hewanDipilih = null
+                                    navController.popBackStack()
+                                },
+                                onBerhasil = {
+                                    hewanDipilih = null
+                                    hewanViewModel.muatHewan(token)
+                                    navController.popBackStack()
+                                }
+                            )
+                        }
                     }
                 }
             }
         }
+
     }
 }
 
@@ -340,6 +383,12 @@ fun HalamanHome(
     val daftarHewan = hewanViewModel.daftarHewan
     val pesan = hewanViewModel.pesan
     val loading = hewanViewModel.loading
+    var pencarian by remember { mutableStateOf("") }
+
+    val hewanTampil = daftarHewan.filter { hewan ->
+        hewan.nama.contains(pencarian, ignoreCase = true) ||
+                hewan.jenis.contains(pencarian, ignoreCase = true)
+    }
 
     var pesanHapus by remember { mutableStateOf("") }
 
@@ -377,6 +426,24 @@ fun HalamanHome(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        OutlinedTextField(
+            value = pencarian,
+            onValueChange = { pencarian = it },
+            label = { Text("Cari nama atau jenis hewan") },
+            placeholder = { Text("Contoh: Sapi atau Alex") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            trailingIcon = {
+                if (pencarian.isNotEmpty()) {
+                    TextButton(onClick = { pencarian = "" }) {
+                        Text("Hapus")
+                    }
+                }
+            }
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         Button(
             onClick = {
                 hewanViewModel.muatHewan(token)
@@ -399,50 +466,61 @@ fun HalamanHome(
             CircularProgressIndicator()
         } else if (pesan.isNotEmpty()) {
             Text(pesan)
+
         } else {
-            daftarHewan.forEach { hewan ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp)
+            if (hewanTampil.isEmpty()) {
+                Text(
+                    if (pencarian.isNotEmpty()) {
+                        "Hewan tidak ditemukan"
+                    } else {
+                        "Belum ada data hewan"
+                    }
+                )
+            } else {
+                hewanTampil.forEach { hewan ->
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp)
                     ) {
-                        Text(
-                            hewan.nama,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium
-                        )
-
-                        Text("Jenis: ${hewan.jenis}")
-                        Text("Tanggal lahir: ${hewan.tanggal_lahir ?: "-"}")
-                        Text("Harga: Rp${hewan.harga}")
-                        Text("Status: ${hewan.status}")
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        OutlinedButton(
-                            onClick = { onEdit(hewan) },
-                            modifier = Modifier.fillMaxWidth()
+                        Column(
+                            modifier = Modifier.padding(16.dp)
                         ) {
-                            Text("Edit Hewan")
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        OutlinedButton(
-                            onClick = {
-                                hewanDipilihHapus = hewan
-                                tampilkanDialogHapus = true
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !menghapus,
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
+                            Text(
+                                hewan.nama,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium
                             )
-                        ) {
-                            Text("Hapus Hewan")
+
+                            Text("Jenis: ${hewan.jenis}")
+                            Text("Tanggal lahir: ${hewan.tanggal_lahir ?: "-"}")
+                            Text("Harga: Rp${hewan.harga}")
+                            Text("Status: ${hewan.status}")
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            OutlinedButton(
+                                onClick = { onEdit(hewan) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Edit Hewan")
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            OutlinedButton(
+                                onClick = {
+                                    hewanDipilihHapus = hewan
+                                    tampilkanDialogHapus = true
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !menghapus,
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                )
+                            ) {
+                                Text("Hapus Hewan")
+                            }
                         }
                     }
                 }
@@ -458,6 +536,7 @@ fun HalamanHome(
             Text("Logout")
         }
     }
+
 
     // Dialog konfirmasi hapus
     if (tampilkanDialogHapus && hewanDipilihHapus != null) {
