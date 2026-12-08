@@ -20,6 +20,20 @@ import com.example.ternakku.model.RegisterRequest
 import com.example.ternakku.ui.theme.TernakkuTheme
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import com.example.ternakku.model.HewanRequest
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.SelectableDates
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import androidx.compose.ui.text.input.KeyboardType
+import java.text.NumberFormat
 
 class MainActivity : ComponentActivity() {
 
@@ -60,6 +74,7 @@ class MainActivity : ComponentActivity() {
                         "home" -> HalamanHome(
                             modifier = Modifier.padding(innerPadding),
                             token = token,
+                            onTambah = { halaman = "tambah" },
                             onLogout = {
                                 getSharedPreferences("TernakKU", MODE_PRIVATE)
                                     .edit()
@@ -69,6 +84,12 @@ class MainActivity : ComponentActivity() {
                                 token = ""
                                 halaman = "login"
                             }
+                        )
+                        "tambah" -> HalamanTambahHewan(
+                            modifier = Modifier.padding(innerPadding),
+                            token = token,
+                            onKembali = { halaman = "home" },
+                            onBerhasil = { halaman = "home" }
                         )
                     }
                 }
@@ -331,7 +352,8 @@ fun HalamanRegister(
 fun HalamanHome(
     modifier: Modifier = Modifier,
     token: String,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onTambah: () -> Unit
 ) {
     var daftarHewan by remember {
         mutableStateOf<List<com.example.ternakku.model.Hewan>>(emptyList())
@@ -393,6 +415,15 @@ fun HalamanHome(
             Text("Muat Ulang")
         }
 
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Button(
+            onClick = onTambah,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("+ Tambah Hewan")
+        }
+
         Spacer(modifier = Modifier.height(16.dp))
 
         if (loading) {
@@ -431,4 +462,266 @@ fun HalamanHome(
         }
     }
 }
+
+
+@Composable
+fun HalamanTambahHewan(
+    modifier: Modifier = Modifier,
+    token: String,
+    onKembali: () -> Unit,
+    onBerhasil: () -> Unit
+) {
+    var nama by remember { mutableStateOf("") }
+    var jenis by remember { mutableStateOf("") }
+    var tanggal by remember { mutableStateOf("") }
+    var harga by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("tersedia") }
+    var pesan by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var tampilkanKalender by remember { mutableStateOf(false) }
+
+    val scope = rememberCoroutineScope()
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp)
+    ) {
+        Text(
+            "Tambah Hewan",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        OutlinedTextField(
+            value = nama,
+            onValueChange = { nama = it },
+            label = { Text("Nama Hewan") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = jenis,
+            onValueChange = { jenis = it },
+            label = { Text("Jenis Hewan") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = tanggal,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text("Tanggal Lahir") },
+            placeholder = { Text("Pilih tanggal lahir") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { tampilkanKalender = true },
+            trailingIcon = {
+                TextButton(onClick = { tampilkanKalender = true }) {
+                    Text("Pilih")
+                }
+            },
+            singleLine = true
+        )
+
+        if (tampilkanKalender) {
+            val hariIni = Calendar.getInstance()
+
+            val tanggalHariIniUtc = Calendar.getInstance(
+                TimeZone.getTimeZone("UTC")
+            ).apply {
+                set(Calendar.YEAR, hariIni.get(Calendar.YEAR))
+                set(Calendar.MONTH, hariIni.get(Calendar.MONTH))
+                set(Calendar.DAY_OF_MONTH, hariIni.get(Calendar.DAY_OF_MONTH))
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+
+            val datePickerState = rememberDatePickerState(
+                selectableDates = object : SelectableDates {
+                    override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                        return utcTimeMillis <= tanggalHariIniUtc
+                    }
+                }
+            )
+
+            DatePickerDialog(
+                onDismissRequest = {
+                    tampilkanKalender = false
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            datePickerState.selectedDateMillis?.let {
+                                val formatter = SimpleDateFormat(
+                                    "yyyy-MM-dd",
+                                    Locale.US
+                                ).apply {
+                                    timeZone = TimeZone.getTimeZone("UTC")
+                                }
+
+                                tanggal = formatter.format(Date(it))
+                            }
+
+                            tampilkanKalender = false
+                        }
+                    ) {
+                        Text("Pilih")
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { tampilkanKalender = false }
+                    ) {
+                        Text("Batal")
+                    }
+                }
+            ) {
+                DatePicker(state = datePickerState)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = harga,
+            onValueChange = { input ->
+                val angka = input.filter { it.isDigit() }
+
+                harga = if (angka.isEmpty()) {
+                    ""
+                } else {
+                    angka.toLongOrNull()?.let {
+                        NumberFormat.getNumberInstance(Locale("id", "ID")).format(it)
+                    } ?: harga
+                }
+            },
+            label = { Text("Harga (Rp)") },
+            placeholder = { Text("Contoh: 1.000.000") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number
+            )
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text("Status Hewan")
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(
+                selected = status == "tersedia",
+                onClick = { status = "tersedia" }
+            )
+            Text("Tersedia")
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            RadioButton(
+                selected = status == "terjual",
+                onClick = { status = "terjual" }
+            )
+            Text("Terjual")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        if (pesan.isNotEmpty()) {
+            Text(
+                text = pesan,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Button(
+            onClick = {
+                val hargaAngka = harga
+                    .filter { it.isDigit() }
+                    .toIntOrNull()
+
+                if (nama.isBlank() || jenis.isBlank() || harga.isBlank()) {
+                    pesan = "Nama, jenis, dan harga wajib diisi"
+                    return@Button
+                }
+
+                if (hargaAngka == null || hargaAngka < 0) {
+                    pesan = "Harga harus berupa angka yang valid"
+                    return@Button
+                }
+
+                if (tanggal.isNotBlank() &&
+                    !tanggal.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))
+                ) {
+                    pesan = "Format tanggal harus YYYY-MM-DD"
+                    return@Button
+                }
+
+                scope.launch {
+                    loading = true
+                    pesan = ""
+
+                    try {
+                        val response = RetrofitClient.instance.tambahHewan(
+                            "Bearer $token",
+                            HewanRequest(
+                                nama = nama,
+                                jenis = jenis,
+                                tanggal_lahir = tanggal.ifBlank { null },
+                                harga = hargaAngka,
+                                status = status
+                            )
+                        )
+
+                        if (response.isSuccessful) {
+                            onBerhasil()
+                        } else {
+                            val error = response.errorBody()?.string()
+                            pesan = try {
+                                JSONObject(error ?: "{}")
+                                    .optString(
+                                        "message",
+                                        "Gagal menambahkan hewan"
+                                    )
+                            } catch (e: Exception) {
+                                "Gagal menambahkan hewan: ${response.code()}"
+                            }
+                        }
+                    } catch (e: Exception) {
+                        pesan = "Koneksi gagal: ${e.message}"
+                    } finally {
+                        loading = false
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !loading
+        ) {
+            Text(if (loading) "Menyimpan..." else "Simpan Hewan")
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        OutlinedButton(
+            onClick = onKembali,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Kembali")
+        }
+    }
+}
+
 
