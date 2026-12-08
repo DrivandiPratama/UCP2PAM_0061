@@ -14,12 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.example.ternakku.api.RetrofitClient
-import com.example.ternakku.model.LoginRequest
-import com.example.ternakku.model.RegisterRequest
 import com.example.ternakku.ui.theme.TernakkuTheme
-import kotlinx.coroutines.launch
-import org.json.JSONObject
 import com.example.ternakku.model.HewanRequest
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,6 +29,10 @@ import java.util.Locale
 import java.util.TimeZone
 import androidx.compose.ui.text.input.KeyboardType
 import java.text.NumberFormat
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ternakku.viewmodel.AuthViewModel
+import com.example.ternakku.viewmodel.ViewModelFactory
+import com.example.ternakku.viewmodel.HewanViewModel
 
 class MainActivity : ComponentActivity() {
 
@@ -43,6 +42,12 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             TernakkuTheme {
+                val authViewModel: AuthViewModel = viewModel(
+                    factory = ViewModelFactory()
+                )
+                val hewanViewModel: HewanViewModel = viewModel(
+                    factory = ViewModelFactory()
+                )
                 var halaman by remember { mutableStateOf("login") }
                 var token by remember { mutableStateOf("") }
                 var hewanDipilih by remember {
@@ -56,6 +61,7 @@ class MainActivity : ComponentActivity() {
                     when (halaman) {
                         "login" -> HalamanLogin(
                             modifier = Modifier.padding(innerPadding),
+                            authViewModel = authViewModel,
                             onDaftar = { halaman = "register" },
                             onLoginBerhasil = { jwt ->
                                 token = jwt
@@ -69,14 +75,16 @@ class MainActivity : ComponentActivity() {
                             }
                         )
 
+
                         "register" -> HalamanRegister(
                             modifier = Modifier.padding(innerPadding),
+                            authViewModel = authViewModel,
                             onLogin = { halaman = "login" }
                         )
-
                         "home" -> HalamanHome(
                             modifier = Modifier.padding(innerPadding),
                             token = token,
+                            hewanViewModel = hewanViewModel,
                             onTambah = { halaman = "tambah" },
                             onLogout = {
                                 getSharedPreferences("TernakKU", MODE_PRIVATE)
@@ -95,12 +103,14 @@ class MainActivity : ComponentActivity() {
                         "tambah" -> HalamanTambahHewan(
                             modifier = Modifier.padding(innerPadding),
                             token = token,
+                            hewanViewModel = hewanViewModel,
                             onKembali = { halaman = "home" },
                             onBerhasil = { halaman = "home" }
                         )
                         "edit" -> HalamanTambahHewan(
                             modifier = Modifier.padding(innerPadding),
                             token = token,
+                            hewanViewModel = hewanViewModel,
                             hewanAwal = hewanDipilih,
                             onKembali = { halaman = "home" },
                             onBerhasil = {
@@ -118,15 +128,14 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun HalamanLogin(
     modifier: Modifier = Modifier,
+    authViewModel: AuthViewModel,
     onDaftar: () -> Unit,
     onLoginBerhasil: (String) -> Unit
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var pesan by remember { mutableStateOf("") }
-    var loading by remember { mutableStateOf(false) }
-
-    val scope = rememberCoroutineScope()
+    val loading = authViewModel.loading
 
     Column(
         modifier = modifier
@@ -184,37 +193,11 @@ fun HalamanLogin(
                     return@Button
                 }
 
-                scope.launch {
-                    loading = true
-                    pesan = ""
-
-                    try {
-                        val response = RetrofitClient.instance.login(
-                            LoginRequest(email, password)
-                        )
-
-                        if (response.isSuccessful) {
-                            val hasil = response.body()
-
-                            if (!hasil?.token.isNullOrBlank()) {
-                                onLoginBerhasil(hasil!!.token!!)
-                            } else {
-                                pesan = "Token tidak ditemukan"
-                            }
-                        } else {
-                            val error = response.errorBody()?.string()
-                            pesan = try {
-                                JSONObject(error ?: "{}")
-                                    .optString("message", "Login gagal")
-                            } catch (e: Exception) {
-                                "Login gagal: ${response.code()}"
-                            }
-                        }
-
-                    } catch (e: Exception) {
-                        pesan = "Gagal terhubung ke server: ${e.message}"
-                    } finally {
-                        loading = false
+                authViewModel.login(email, password) { sukses, message, jwt ->
+                    if (sukses && jwt != null) {
+                        onLoginBerhasil(jwt)
+                    } else {
+                        pesan = message
                     }
                 }
             },
@@ -235,15 +218,14 @@ fun HalamanLogin(
 @Composable
 fun HalamanRegister(
     modifier: Modifier = Modifier,
+    authViewModel: AuthViewModel,
     onLogin: () -> Unit
 ) {
     var username by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var pesan by remember { mutableStateOf("") }
-    var loading by remember { mutableStateOf(false) }
-
-    val scope = rememberCoroutineScope()
+    val loading = authViewModel.loading
 
     Column(
         modifier = modifier
@@ -321,32 +303,11 @@ fun HalamanRegister(
                     return@Button
                 }
 
-                scope.launch {
-                    loading = true
-                    pesan = ""
-
-                    try {
-                        val response = RetrofitClient.instance.register(
-                            RegisterRequest(username, email, password)
-                        )
-
-                        if (response.isSuccessful) {
-                            pesan = "Registrasi berhasil! Silakan login."
-                            onLogin()
-                        } else {
-                            val error = response.errorBody()?.string()
-                            pesan = try {
-                                JSONObject(error ?: "{}")
-                                    .optString("message", "Registrasi gagal")
-                            } catch (e: Exception) {
-                                "Registrasi gagal: ${response.code()}"
-                            }
-                        }
-
-                    } catch (e: Exception) {
-                        pesan = "Gagal terhubung ke server: ${e.message}"
-                    } finally {
-                        loading = false
+                authViewModel.register(username, email, password) { sukses, message ->
+                    if (sukses) {
+                        onLogin()
+                    } else {
+                        pesan = message
                     }
                 }
             },
@@ -370,53 +331,32 @@ fun HalamanRegister(
 fun HalamanHome(
     modifier: Modifier = Modifier,
     token: String,
+    hewanViewModel: HewanViewModel,
     onLogout: () -> Unit,
     onTambah: () -> Unit,
     onEdit: (com.example.ternakku.model.Hewan) -> Unit
 ) {
-    var daftarHewan by remember {
-        mutableStateOf<List<com.example.ternakku.model.Hewan>>(emptyList())
-    }
-    var pesan by remember { mutableStateOf("Memuat data...") }
-    var loading by remember { mutableStateOf(true) }
 
-    // State untuk hapus hewan
+    val daftarHewan = hewanViewModel.daftarHewan
+    val pesan = hewanViewModel.pesan
+    val loading = hewanViewModel.loading
+
+    var pesanHapus by remember { mutableStateOf("") }
+
     var hewanDipilihHapus by remember {
         mutableStateOf<com.example.ternakku.model.Hewan?>(null)
     }
-    var tampilkanDialogHapus by remember { mutableStateOf(false) }
-    var menghapus by remember { mutableStateOf(false) }
 
-    val scope = rememberCoroutineScope()
+    var tampilkanDialogHapus by remember {
+        mutableStateOf(false)
+    }
 
-    fun muatHewan() {
-        scope.launch {
-            loading = true
-            pesan = ""
-
-            try {
-                val response = RetrofitClient.instance.getHewan("Bearer $token")
-
-                if (response.isSuccessful) {
-                    daftarHewan = response.body()?.data ?: emptyList()
-                    pesan = if (daftarHewan.isEmpty()) {
-                        "Belum ada data hewan."
-                    } else {
-                        ""
-                    }
-                } else {
-                    pesan = "Gagal mengambil data: ${response.code()}"
-                }
-            } catch (e: Exception) {
-                pesan = "Koneksi gagal: ${e.message}"
-            } finally {
-                loading = false
-            }
-        }
+    var menghapus by remember {
+        mutableStateOf(false)
     }
 
     LaunchedEffect(token) {
-        muatHewan()
+        hewanViewModel.muatHewan(token)
     }
 
     Column(
@@ -438,11 +378,12 @@ fun HalamanHome(
         Spacer(modifier = Modifier.height(16.dp))
 
         Button(
-            onClick = { muatHewan() }
+            onClick = {
+                hewanViewModel.muatHewan(token)
+            }
         ) {
             Text("Muat Ulang")
         }
-
         Spacer(modifier = Modifier.height(8.dp))
 
         Button(
@@ -525,49 +466,54 @@ fun HalamanHome(
                 if (!menghapus) {
                     tampilkanDialogHapus = false
                     hewanDipilihHapus = null
+                    pesanHapus = ""
                 }
             },
             title = {
                 Text("Hapus Hewan?")
             },
             text = {
-                Text(
-                    "Apakah kamu yakin ingin menghapus " +
-                            "${hewanDipilihHapus?.nama}? Data yang dihapus tidak dapat dikembalikan."
-                )
+                Column {
+                    Text(
+                        "Apakah kamu yakin ingin menghapus " +
+                                "${hewanDipilihHapus?.nama}? Data yang dihapus tidak dapat dikembalikan."
+                    )
+
+                    if (pesanHapus.isNotEmpty()) {
+                        Text(
+                            text = pesanHapus,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
             },
             confirmButton = {
                 TextButton(
                     enabled = !menghapus,
                     onClick = {
-                        scope.launch {
-                            menghapus = true
+                        menghapus = true
 
-                            try {
-                                val response = RetrofitClient.instance.hapusHewan(
-                                    "Bearer $token",
-                                    hewanDipilihHapus!!.id
-                                )
+                        hewanViewModel.hapusHewan(
+                            token,
+                            hewanDipilihHapus!!.id
+                        ) { sukses, message ->
 
-                                if (response.isSuccessful) {
-                                    tampilkanDialogHapus = false
-                                    hewanDipilihHapus = null
-                                    muatHewan()
-                                } else {
-                                    pesan = "Gagal menghapus hewan: ${response.code()}"
-                                    tampilkanDialogHapus = false
-                                    hewanDipilihHapus = null
-                                }
-                            } catch (e: Exception) {
-                                pesan = "Koneksi gagal: ${e.message}"
-                            } finally {
-                                menghapus = false
+                            if (sukses) {
+                                tampilkanDialogHapus = false
+                                hewanDipilihHapus = null
+                                pesanHapus = ""
+
+                                hewanViewModel.muatHewan(token)
+                            } else {
+                                pesanHapus = message
                             }
+
+                            menghapus = false
                         }
                     }
                 ) {
                     Text(
-                        "Ya, Hapus",
+                        if (menghapus) "Menghapus..." else "Ya, Hapus",
                         color = MaterialTheme.colorScheme.error
                     )
                 }
@@ -578,6 +524,7 @@ fun HalamanHome(
                     onClick = {
                         tampilkanDialogHapus = false
                         hewanDipilihHapus = null
+                        pesanHapus = ""
                     }
                 ) {
                     Text("Batal")
@@ -586,13 +533,11 @@ fun HalamanHome(
         )
     }
 }
-
-
-
-@Composable
+    @Composable
 fun HalamanTambahHewan(
     modifier: Modifier = Modifier,
     token: String,
+    hewanViewModel: HewanViewModel,
     hewanAwal: com.example.ternakku.model.Hewan? = null,
     onKembali: () -> Unit,
     onBerhasil: () -> Unit
@@ -627,8 +572,6 @@ fun HalamanTambahHewan(
     var jenisError by remember { mutableStateOf("") }
     var hargaError by remember { mutableStateOf("") }
     var tanggalError by remember { mutableStateOf("") }
-
-    val scope = rememberCoroutineScope()
 
     Column(
         modifier = modifier
@@ -855,49 +798,40 @@ fun HalamanTambahHewan(
                     return@Button
                 }
 
-                scope.launch {
-                    loading = true
-                    pesan = ""
+                loading = true
+                pesan = ""
 
-                    try {
-                        val request = HewanRequest(
-                            nama = nama.trim(),
-                            jenis = jenis.trim(),
-                            tanggal_lahir = tanggal.ifBlank { null },
-                            harga = hargaAngka ?: 0,
-                            status = status
-                        )
+                val request = HewanRequest(
+                    nama = namaBersih,
+                    jenis = jenisBersih,
+                    tanggal_lahir = tanggal.ifBlank { null },
+                    harga = hargaAngka ?: 0,
+                    status = status
+                )
 
-                        val response = if (hewanAwal == null) {
-                            RetrofitClient.instance.tambahHewan(
-                                "Bearer $token",
-                                request
-                            )
-                        } else {
-                            RetrofitClient.instance.editHewan(
-                                "Bearer $token",
-                                hewanAwal.id,
-                                request
-                            )
-                        }
-                        if (response.isSuccessful) {
+                if (hewanAwal == null) {
+                    hewanViewModel.tambahHewan(token, request) { sukses, message ->
+                        loading = false
+
+                        if (sukses) {
                             onBerhasil()
                         } else {
-                            val error = response.errorBody()?.string()
-                            pesan = try {
-                                JSONObject(error ?: "{}")
-                                    .optString(
-                                        "message",
-                                        "Gagal menambahkan hewan"
-                                    )
-                            } catch (e: Exception) {
-                                "Gagal menambahkan hewan: ${response.code()}"
-                            }
+                            pesan = message
                         }
-                    } catch (e: Exception) {
-                        pesan = "Koneksi gagal: ${e.message}"
-                    } finally {
+                    }
+                } else {
+                    hewanViewModel.editHewan(
+                        token,
+                        hewanAwal.id,
+                        request
+                    ) { sukses, message ->
                         loading = false
+
+                        if (sukses) {
+                            onBerhasil()
+                        } else {
+                            pesan = message
+                        }
                     }
                 }
             },
@@ -925,5 +859,4 @@ fun HalamanTambahHewan(
         }
     }
 }
-
 
