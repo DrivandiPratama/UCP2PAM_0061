@@ -1,4 +1,3 @@
-
 package com.example.ternakku.api
 
 import okhttp3.OkHttpClient
