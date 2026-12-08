@@ -9,6 +9,8 @@ import retrofit2.http.Body
 import retrofit2.http.POST
 import retrofit2.http.GET
 import retrofit2.http.Header
+import com.example.ternakku.model.HewanRequest
+import com.example.ternakku.model.HewanSingleResponse
 
 interface ApiService {
 
@@ -26,4 +28,10 @@ interface ApiService {
     suspend fun getHewan(
         @Header("Authorization") token: String
     ): Response<HewanResponse>
+
+    @POST("api/v1/hewan")
+    suspend fun tambahHewan(
+        @Header("Authorization") token: String,
+        @Body request: HewanRequest
+    ): Response<HewanSingleResponse>
 }
