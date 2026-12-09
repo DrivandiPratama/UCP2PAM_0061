@@ -527,6 +527,7 @@ fun HalamanHome(
             }
         }
 
+
         Spacer(modifier = Modifier.height(24.dp))
 
         Button(
