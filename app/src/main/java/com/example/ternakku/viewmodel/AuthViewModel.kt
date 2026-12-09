@@ -1,3 +1,4 @@
+
 package com.example.ternakku.viewmodel
 
 import androidx.compose.runtime.getValue
@@ -9,6 +10,7 @@ import com.example.ternakku.model.LoginRequest
 import com.example.ternakku.model.RegisterRequest
 import com.example.ternakku.repository.TernakRepository
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 class AuthViewModel(
     private val repository: TernakRepository
@@ -16,6 +18,28 @@ class AuthViewModel(
 
     var loading by mutableStateOf(false)
         private set
+
+    private fun pesanError(kode: Int): String {
+        return when (kode) {
+            400 -> "Data yang dimasukkan tidak valid"
+            401 -> "Email atau password salah"
+            403 -> "Anda tidak memiliki akses"
+            404 -> "Layanan tidak ditemukan"
+            409 -> "Email sudah terdaftar"
+            503 -> "Database belum terhubung. Silakan coba lagi nanti"
+            in 500..599 -> "Terjadi kesalahan pada server"
+            else -> "Permintaan gagal. Silakan coba lagi"
+        }
+    }
+
+    private fun pesanKoneksi(e: Exception): String {
+        return when (e) {
+            is IOException ->
+                "Server tidak dapat dihubungi. Periksa koneksi backend"
+            else ->
+                "Terjadi kesalahan. Silakan coba lagi"
+        }
+    }
 
     fun login(
         email: String,
@@ -39,21 +63,21 @@ class AuthViewModel(
                     } else {
                         onResult(
                             false,
-                            body?.message ?: "Token tidak ditemukan",
+                            "Token login tidak ditemukan",
                             null
                         )
                     }
                 } else {
                     onResult(
                         false,
-                        "Login gagal: ${response.code()}",
+                        pesanError(response.code()),
                         null
                     )
                 }
             } catch (e: Exception) {
                 onResult(
                     false,
-                    e.message ?: "Terjadi kesalahan",
+                    pesanKoneksi(e),
                     null
                 )
             } finally {
@@ -84,13 +108,13 @@ class AuthViewModel(
                 } else {
                     onResult(
                         false,
-                        "Registrasi gagal: ${response.code()}"
+                        pesanError(response.code())
                     )
                 }
             } catch (e: Exception) {
                 onResult(
                     false,
-                    e.message ?: "Terjadi kesalahan"
+                    pesanKoneksi(e)
                 )
             } finally {
                 loading = false
